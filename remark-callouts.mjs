@@ -59,6 +59,19 @@ export function remarkCallouts() {
         data: { hName: fold ? "summary" : "div", hProperties: { className: ["callout-title"] } },
         children: titleChildren,
       });
+
+      // Folded content is often long, so it also gets a collapse button at
+      // the bottom (wired up in Layout.astro) to spare scrolling back up.
+      if (fold) {
+        node.children.push({
+          type: "paragraph",
+          data: {
+            hName: "button",
+            hProperties: { type: "button", className: ["callout-fold-close"] },
+          },
+          children: [span("callout-fold-label", label)],
+        });
+      }
     });
   };
 }

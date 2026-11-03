@@ -148,6 +148,16 @@ const isDetailPage = path.split("/").filter(Boolean).length >= 2;
         document.documentElement.dataset.theme = next;
         localStorage.setItem("theme", next);
       });
+
+      // Bottom collapse button of a folded callout: close it and bring its
+      // summary back into view, since the reader is far below it.
+      document.addEventListener("click", (e) => {
+        const close = e.target.closest(".callout-fold-close");
+        if (!close) return;
+        const details = close.closest("details");
+        details.open = false;
+        details.scrollIntoView({ block: "center" });
+      });
     </script>
 
     <script>
@@ -1086,6 +1096,39 @@ const isDetailPage = path.split("/").filter(Boolean).length >= 2;
   }
   article details.callout-summary[open] > summary {
     margin-bottom: 1.5rem;
+  }
+  article .callout-fold-close {
+    display: block;
+    margin: 0.6rem 0 0;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  article .callout-fold-close .callout-fold-label::after {
+    transform: translateY(0.05em) rotate(-135deg);
+  }
+  /* bottom twin of the summary divider */
+  article details.callout-summary > .callout-fold-close {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    column-gap: 0.9rem;
+    width: 100%;
+    margin-top: 2rem;
+    font-weight: 600;
+    font-size: 0.85rem;
+    letter-spacing: 0.02em;
+  }
+  article details.callout-summary > .callout-fold-close::before,
+  article details.callout-summary > .callout-fold-close::after {
+    content: "";
+    border-top: 1px solid var(--border);
+  }
+  article .callout-fold-close:hover {
+    color: var(--fg);
   }
   article .callout-note {
     --callout-color: #3f6fb8;
