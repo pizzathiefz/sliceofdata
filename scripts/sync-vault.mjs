@@ -156,8 +156,10 @@ function makeSlugger() {
 
 // Promotes single-line $$formula$$ into a genuine multi-line $$ block, which
 // is the only form remark-math renders in KaTeX display (centered) mode.
+// The prefix also carries any "> " blockquote markers, so a formula inside a
+// (foldable) callout stays inside it.
 function normalizeMathBlocks(body) {
-  return body.replace(/^([ \t]*)\$\$(.+)\$\$[ \t]*$/gm, "$1$$$$\n$1$2\n$1$$$$");
+  return body.replace(/^([ \t>]*)\$\$(.+)\$\$[ \t]*$/gm, "$1$$$$\n$1$2\n$1$$$$");
 }
 
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|svg|webp)$/i;
@@ -227,8 +229,13 @@ function resolveImages(body, kind, slug, names) {
   });
   // an <img> HTML block absorbs any immediately-following line as raw HTML
   // (no blank line = same block in CommonMark) — force a blank line after so
-  // a caption paragraph right below it still parses as markdown.
-  return withImages.replace(/(<img[^>]*\/>)\n(?!\n)/g, "$1\n\n");
+  // a caption paragraph right below it still parses as markdown. Inside a
+  // callout the blank line repeats the "> " markers, or it would end the
+  // blockquote right after the image.
+  return withImages.replace(/^(.*<img[^>]*\/>)\n(?!\n)/gm, (_, line) => {
+    const quote = line.match(/^[ \t]*(?:>[ \t]*)*/)[0].trimEnd();
+    return `${line}\n${quote}\n`;
+  });
 }
 
 // Extracts one section (a heading and everything under it, up to the next

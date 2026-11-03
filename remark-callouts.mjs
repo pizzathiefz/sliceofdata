@@ -10,6 +10,14 @@ const CALLOUT_RE = /^\[!(\w+)\]([+-])?[ \t]*([^\n]*)/;
 // display label isn't just Title Case of the type name.
 const DEFAULT_LABELS = { tldr: "TL;DR" };
 
+function span(className, value) {
+  return {
+    type: "emphasis",
+    data: { hName: "span", hProperties: { className: [className] } },
+    children: [{ type: "text", value }],
+  };
+}
+
 export function remarkCallouts() {
   return (tree) => {
     visit(tree, "blockquote", (node) => {
@@ -21,7 +29,7 @@ export function remarkCallouts() {
       const match = firstText.value.match(CALLOUT_RE);
       if (!match) return;
 
-      const [, type, , title] = match;
+      const [, type, fold, title] = match;
       const rest = firstText.value.slice(match[0].length).replace(/^\n/, "");
 
       if (rest) {
@@ -35,14 +43,21 @@ export function remarkCallouts() {
       const label =
         title || DEFAULT_LABELS[kind] || type.charAt(0).toUpperCase() + type.slice(1).toLowerCase();
 
+      // A +/- fold marker (Obsidian's foldable callout) renders as a native
+      // <details>, collapsed for "-" and expanded for "+".
       node.data = node.data || {};
-      node.data.hName = "div";
+      node.data.hName = fold ? "details" : "div";
       node.data.hProperties = { className: ["callout", `callout-${kind}`] };
+      if (fold === "+") node.data.hProperties.open = true;
+
+      const titleChildren = fold
+        ? [span("callout-fold-label", label)]
+        : [{ type: "text", value: label }];
 
       node.children.unshift({
         type: "paragraph",
-        data: { hName: "div", hProperties: { className: ["callout-title"] } },
-        children: [{ type: "text", value: label }],
+        data: { hName: fold ? "summary" : "div", hProperties: { className: ["callout-title"] } },
+        children: titleChildren,
       });
     });
   };
