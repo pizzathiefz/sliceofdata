@@ -227,12 +227,22 @@ function resolveImages(body, kind, slug, names) {
     const widthAttr = width ? ` width="${width}"` : "";
     return `<img src="/${kind}/${slug}/${baseFilename}"${widthAttr} alt="" />`;
   });
+  // A caption is written as one line wrapped in underscores (_caption_) right
+  // after the image — blank lines between are fine; anything else after an
+  // image is ordinary body. Mark the image so the stylesheet can target only
+  // real captions (img.captioned + p): in the rendered HTML a caption is just
+  // the next <p>, indistinguishable from body text. "> " markers are skipped
+  // so this also works inside a callout.
+  const captionsMarked = withImages.replace(
+    /<img([^>]*)\/>(?=[ \t]*\n(?:[ \t]*(?:>[ \t]*)*\n)*[ \t]*(?:>[ \t]*)*_(?!_)[^\n]*[^_\s]_[ \t]*$)/gm,
+    (_, attrs) => `<img class="captioned"${attrs}/>`,
+  );
   // an <img> HTML block absorbs any immediately-following line as raw HTML
   // (no blank line = same block in CommonMark) — force a blank line after so
   // a caption paragraph right below it still parses as markdown. Inside a
   // callout the blank line repeats the "> " markers, or it would end the
   // blockquote right after the image.
-  return withImages.replace(/^(.*<img[^>]*\/>)\n(?!\n)/gm, (_, line) => {
+  return captionsMarked.replace(/^(.*<img[^>]*\/>)\n(?!\n)/gm, (_, line) => {
     const quote = line.match(/^[ \t]*(?:>[ \t]*)*/)[0].trimEnd();
     return `${line}\n${quote}\n`;
   });
