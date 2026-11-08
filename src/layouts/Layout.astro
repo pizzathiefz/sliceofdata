@@ -1155,6 +1155,26 @@ const isDetailPage = path.split("/").filter(Boolean).length >= 2;
   article .callout-comment .callout-title {
     display: none;
   }
+  /* Aside: a muted side remark set off from the body, no box */
+  article .callout-aside {
+    margin: 1.5rem 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    color: var(--muted);
+    font-size: 0.88em;
+    line-height: 1.7;
+  }
+  /* a small turn arrow leading the first line, a side thought branching off */
+  article .callout-aside .callout-title + p::before {
+    content: "↳";
+    margin-right: 0.35em;
+    opacity: 0.7;
+  }
+  article .callout-aside .callout-title {
+    display: none;
+  }
   article .callout-tldr {
     border-left: none;
     background: var(--chip-bg);
