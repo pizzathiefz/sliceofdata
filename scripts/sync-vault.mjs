@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { VAULT_ROOT } from "./vault-path.mjs";
 import { relateNotes } from "./related-notes.mjs";
+import { slug as slugHeading } from "github-slugger";
 
 // Outputs are written only when their content changed, and stale ones are
 // pruned at the end, so a resync during `astro dev` touches just what moved
@@ -276,6 +277,28 @@ function extractSection(body, heading) {
   return lines.slice(startIdx, endIdx).join("\n").trim();
 }
 
+// Splits a wikilink/embed target into the note it names and an optional
+// heading. Obsidian writes the note part as a bare filename, a title, or (with
+// "absolute path in vault" link format) a vault-relative path, sometimes with
+// a .md extension — all of them reduce to the filename, which is what linkMap
+// and embedMap are keyed by. Nested headings ("Note#H2#H3") point at the last
+// one, and an empty note part ("#Heading") means the current note.
+function parseLinkTarget(target) {
+  const [notePart, ...headings] = target.split("#");
+  const key = notePart.trim().split("/").pop().replace(/\.md$/i, "").trim();
+  const heading = headings.length ? headings[headings.length - 1].trim() || null : null;
+  return { key, heading };
+}
+
+// The id Astro gives a heading: github-slugger over the heading's rendered
+// text, so inline markdown (emphasis, code, links) is stripped first.
+function headingAnchor(heading) {
+  const text = heading
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/[*_`~]/g, "");
+  return slugHeading(text);
+}
+
 function escapeHtml(str) {
   return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -306,9 +329,7 @@ function resolveEmbeds(body, kind, slug, hostNames, depth = 0) {
     /!\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g,
     (whole, target, alias, offset, full) => {
       if (IMAGE_EXT_RE.test(target.trim())) return whole;
-      const hashIdx = target.indexOf("#");
-      const key = (hashIdx === -1 ? target : target.slice(0, hashIdx)).trim();
-      const heading = hashIdx === -1 ? null : target.slice(hashIdx + 1).trim();
+      const { key, heading } = parseLinkTarget(target);
       const display = (alias ?? key).trim();
 
       const entry = embedMap.get(key);
@@ -341,13 +362,16 @@ function resolveEmbeds(body, kind, slug, hostNames, depth = 0) {
 }
 
 // Resolves [[Note Title]] / [[Note Title|display]] wikilinks into real links
-// to the matching book/note/post page. A wikilink with no matching page (e.g.
-// it points at a private or unpublished vault note) is rendered as plain
-// text instead of the raw brackets.
-function resolveWikilinks(body) {
+// to the matching book/note/post page — by filename, title or vault path,
+// with an optional #Heading that becomes the page's heading anchor (and a
+// bare [[#Heading]] links within the current page). A wikilink with no
+// matching page (e.g. it points at a private or unpublished vault note) is
+// rendered as plain text instead of the raw brackets.
+function resolveWikilinks(body, selfHref) {
   return body.replace(/(?<!!)\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (whole, target, alias) => {
-    const key = target.trim();
-    const display = (alias ?? target).trim();
+    const { key, heading } = parseLinkTarget(target);
+    // Unaliased display mirrors Obsidian: "Note", "Note > Heading", "Heading".
+    const display = (alias ?? (key && heading ? `${key} > ${heading}` : key || heading || "")).trim();
 
     // "YYYY 📚" / "YYYY 🎬" are the vault's yearly index notes — point them at
     // the matching year tab on the books/films listing instead of leaving
@@ -358,15 +382,18 @@ function resolveWikilinks(body) {
       return `[${display}](/${kind}#${yearIndex[1]})`;
     }
 
-    const hit = linkMap.get(key);
-    return hit ? `[${display}](/${hit.kind}/${hit.slug})` : display;
+    const hit = key ? linkMap.get(key) : null;
+    const href = hit ? `/${hit.kind}/${hit.slug}` : key ? null : selfHref;
+    if (!href) return display;
+    return `[${display}](${heading ? `${href}#${headingAnchor(heading)}` : href})`;
   });
 }
 
 function cleanBody(body, kind, slug, title, file) {
   const names = [title, path.basename(file, ".md")];
   return resolveWikilinks(
-    resolveEmbeds(normalizeMathBlocks(resolveImages(body, kind, slug, names)), kind, slug, names)
+    resolveEmbeds(normalizeMathBlocks(resolveImages(body, kind, slug, names)), kind, slug, names),
+    `/${kind}/${slug}`
   );
 }
 

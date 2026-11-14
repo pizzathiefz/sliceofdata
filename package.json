@@ -17,6 +17,7 @@
     "@astrojs/cloudflare": "^14.3.1",
     "@astrojs/markdown-remark": "^7.3.1",
     "astro": "^7.3.2",
+    "github-slugger": "^2.0.0",
     "katex": "^0.18.7",
     "mimetext": "^3.0.28",
     "rehype-katex": "^7.0.1",
