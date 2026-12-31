@@ -96,6 +96,10 @@ function listMarkdownFiles(dir) {
   return results;
 }
 
+// Today's date in Korea as YYYY-MM-DD. `created` is a Korean calendar date, so
+// comparing it as a UTC timestamp would hide same-day entries until 09:00 KST.
+const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+
 function readCollection(folder, { requireRating = false, minYear = 2000 } = {}) {
   const dir = path.join(VAULT, folder);
   const files = listMarkdownFiles(dir);
@@ -108,7 +112,7 @@ function readCollection(folder, { requireRating = false, minYear = 2000 } = {}) 
     const { fm, body } = parsed;
     if (!fm.created) continue;
     if (new Date(fm.created).getFullYear() < minYear) continue;
-    if (new Date(fm.created) > new Date()) continue;
+    if (fm.created.slice(0, 10) > today) continue;
     if (requireRating && !(Number(fm.rating) > 0)) continue;
     entries.push({ file: path.basename(filePath), fm, body });
   }
